@@ -1,4 +1,5 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Bot Universe</title>
@@ -15,7 +16,7 @@
   --void: #000;
   --ink: #ececee;
   --dim: #9c9ca3;
-  --faint: #626268;
+  --faint: #82828a;
   --line: rgba(255, 255, 255, 0.08);
   --panel: rgba(13, 13, 16, 0.95);
   --raise: rgba(255, 255, 255, 0.035);
@@ -136,6 +137,14 @@ img { max-width: 100%; }
 .status { position: fixed; z-index: 3; right: max(18px, env(safe-area-inset-right, 0px)); bottom: max(18px, env(safe-area-inset-bottom, 0px)); margin: 0; display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 10.5px; color: var(--faint); pointer-events: none; }
 .status i { width: 6px; height: 6px; border-radius: 50%; background: var(--up); box-shadow: 0 0 8px var(--up); }
 .status.off i { background: var(--down); box-shadow: 0 0 8px var(--down); }
+/* on narrower screens the status line would run into the legend and the buttons, so it sits above them (and gives way to an open card) */
+@media (max-width: 1020px) {
+  .status { left: 12px; right: 12px; bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 50px); justify-content: center; text-align: center; }
+  .focuscard:not([hidden]) ~ .status { visibility: hidden; }
+}
+@media (max-width: 860px) { .legend { gap: 7px; font-size: 10px; } }      /* so its last item isn't behind the buttons */
+/* phones hide the status line to save room, except when the bots have gone quiet */
+@media (max-width: 700px) { .status.stale { display: flex !important; font-size: 10px; } }
 
 /* Full pages: each menu item opens as its own page over the map */
 .page { position: fixed; inset: 0; z-index: 10; overflow-y: auto; overscroll-behavior: contain; background: radial-gradient(900px 500px at 50% -10%, rgba(255, 190, 120, 0.06), transparent 70%), #050506; animation: pagein 0.22s ease; }
@@ -304,6 +313,7 @@ h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 20px; 
 @media (max-width: 700px) {
   .greet h1 { font-size: 20px; }
   .typed { font-size: 13px; }
+  .kpi .n { font-size: 18px; } .kpi .badge { right: 8px; }   /* so the lab value doesn't run into its badge */
   .legend, .status { display: none; }
   .finder { grid-template-columns: 1fr; }
   .clabel b { font-size: 10px; }
@@ -315,12 +325,12 @@ h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 20px; 
 @media (prefers-reduced-motion: reduce) { .blink, .caret, .page, .menu, .focuscard, .dash-in { animation: none; } }
 </style>
 
-<div id="scene"><canvas id="gl" aria-label="3D map of the trading bots. Use the Pages menu to read about each one."></canvas></div>
+<div id="scene"><canvas id="gl" role="img" aria-label="3D map of the trading bots. Use the Menu button to read about each one."></canvas></div>
 <div class="labels" id="labels"><svg class="leaders" id="leaders" aria-hidden="true"></svg></div>
 <div class="tip" id="tip" hidden></div>
 
 <header class="hud" id="hud">
-  <div class="brand" id="brand"><b>Bot Universe</b><span>Fake-money trading lab · <span id="fps">60</span> fps</span></div>
+  <div class="brand" id="brand"><b>Bot Universe</b><span id="brandNote">Fake-money trading lab · <span id="fps">60</span> fps</span><span id="noData" role="status"></span></div>
   <button type="button" class="pill backpill" id="backPill" hidden>← All galaxies</button>
   <div class="brand" id="sysTitle" hidden></div>
 </header>
@@ -339,8 +349,8 @@ h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 20px; 
   <p class="menustatus" id="menuStatus"></p>
 </nav>
 
-<div class="zoombar" aria-label="Look around">
-  <button type="button" data-z="reset" aria-label="Back to the whole map" title="Whole map"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M12 1.8v3h-3"/></svg></button>
+<div class="zoombar" role="group" aria-label="Look around">
+  <button type="button" data-z="reset" aria-label="Reset the view" title="Reset the view"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M12 1.8v3h-3"/></svg></button>
   <button type="button" data-z="pause" id="pauseBtn" aria-label="Pause the motion" title="Pause motion (saves power)"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="2.6" height="10" rx="0.6"/><rect x="9.4" y="3" width="2.6" height="10" rx="0.6"/></svg></button>
 </div>
 <div class="legend" aria-hidden="true"><span><i style="background:#6cc4ff;box-shadow:0 0 6px #6cc4ff"></i>Making money</span><span><i style="background:#ffd9a0;box-shadow:0 0 6px #ffd9a0"></i>Doing fine</span><span><i style="background:#ff5a3c;box-shadow:0 0 6px #ff5a3c"></i>Losing (flickers)</span><span><i style="background:#8a8a94"></i>Shadow bot</span></div>
@@ -369,7 +379,7 @@ h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 20px; 
     <section>
       <h2>What this is</h2>
       <p>Bot Universe is a practice trading lab. It runs dozens of small trading robots, each following one simple rule, on a paper-trading account at Alpaca. A paper account works like a real one, with real prices and real orders, except <b>the money is pretend</b>. Nothing here has ever traded a real dollar.</p>
-      <p>On the map, the black hole in the middle is the whole lab. Each star cluster is one thing the bots trade, like Bitcoin, gold or the S&amp;P 500, and each bright star is one bot. Every cluster also has a "Buy &amp; Hold" bot that just buys once and never sells. That's the scorekeeper: if a clever bot can't beat simply holding, it isn't really clever.</p>
+      <p>On the map, the black hole in the middle is the whole lab. Each star cluster is one thing the bots trade, like Bitcoin, gold or the S&amp;P 500, and each bright star is one bot. Every cluster built around one coin, stock or fund also has a "Buy &amp; Hold" bot that just buys once and never sells. That's the scorekeeper: if a clever bot can't beat simply holding, it isn't really clever.</p>
       <p>It's built by a beginner who is learning as they go, working with an AI assistant. We're not a fund, a company or professional traders.</p>
     </section>
 
@@ -389,8 +399,8 @@ h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 20px; 
       <ul>
         <li><b>It just started.</b> The lab opened in late November 2026. A few days or weeks of results are mostly luck, so the numbers on the map mean very little yet.</li>
         <li><b>Nothing has earned our trust.</b> A strategy only becomes a real candidate after at least 90 days of beating Buy &amp; Hold with live prices. None has done that yet.</li>
-        <li><b>Most ideas fail.</b> Fast-trading bots lost badly in our tests because every trade costs a small fee, and those fees add up. The popular "ICT" day-trading style lost nearly everything in our backtests. A bot that flips a coin to decide lost about three-quarters of its money, mostly to fees. Every idea in our first batch failed the deep tests.</li>
-        <li><b>What looks most promising</b> are slow, boring rules that only trade a few times a year: own something while its price is trending up, step aside when it isn't. They looked best when spread across many coins or funds at once, mainly because they sat out big crashes.</li>
+        <li><b>Most ideas fail.</b> Fast-trading bots lost badly in our tests because every trade costs a small fee, and those fees add up. The popular "ICT" day-trading style lost money in every version we backtested, and the fastest versions lost nearly everything. A bot that flips a coin to decide lost about three-quarters of its money, mostly to fees. Every idea in our first batch failed the deep tests.</li>
+        <li><b>What looks most promising</b> are slow, boring rules that only trade a few times a year: own something while its price is trending up, step aside when it isn't. They looked best when spread across many coins at once, mainly because they sat out big crashes. On stock funds they trailed simply holding.</li>
         <li><b>But a good backtest is not proof.</b> A famous study of 888 trading strategies found that how good a strategy looked on past data barely predicted how it did afterwards. That's why everything has to prove itself again on live prices.</li>
         <li><b>Even the good rules have a catch.</b> In rising markets they usually make <i>less</i> than just holding. What they offer is smaller drops when things crash, not bigger wins.</li>
         <li><b>Right now prices are falling,</b> so most of the trend bots are sitting in cash. That's what they're supposed to do, but it also means there's not much to see yet.</li>
@@ -512,34 +522,47 @@ const shadowById = id => (data.shadow || []).find(s => s.name === id);
 const titleOf = b => b.title || b.name;
 const titleById = id => { const b = byId(id); return b ? titleOf(b) : id; };
 
+const timeout = ms => AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;   // give up on a stuck download
+// a half-written or unexpected file must not replace good data
+const usable = d => !!(d && Array.isArray(d.bots) && d.bots.length && Array.isArray(d.links) && d.prices && d.total && d.runner && d.charts && !isNaN(new Date(d.generated)));
 async function loadData() {
   const urls = SITE ? [RAW + "?t=" + Math.floor(Date.now() / 60000), "data.json"] : ["data.json"];
   for (const u of urls) {
-    try { const r = await fetch(u, { cache: "no-store" }); if (r.ok) return await r.json(); } catch (e) { /* try next */ }
+    try { const r = await fetch(u, { cache: "no-store", signal: timeout(30000) }); if (r.ok) { const d = await r.json(); if (usable(d)) return d; } } catch (e) { /* try next */ }
   }
   throw new Error("no data");
 }
 async function loadReports() {
   const urls = SITE ? [RAW.replace("data.json", "reports.json") + "?t=" + Math.floor(Date.now() / 60000), "reports.json"] : ["reports.json"];
   for (const u of urls) {
-    try { const r = await fetch(u, { cache: "no-store" }); if (r.ok) { reportsCache = await r.json(); return reportsCache; } } catch (e) { /* try next */ }
+    try { const r = await fetch(u, { cache: "no-store", signal: timeout(30000) }); if (r.ok) { reportsCache = (await r.json()).filter(x => x && x.date && x.text); return reportsCache; } } catch (e) { /* try next */ }
   }
   return null;
 }
+let ticking = false;
 async function tick() {
+  if (ticking || document.hidden) return;      // no price checks while nobody is looking, or while the last one is still going
+  ticking = true;
   try {
     const syms = [...new Set(data.bots.filter(b => b.asset === "crypto").map(b => b.symbol))];
     await Promise.all(syms.map(async sym => {
-      const r = await fetch(`https://api.exchange.coinbase.com/products/${sym.replace("/", "-")}/ticker`, { cache: "no-store" });
+      const r = await fetch(`https://api.exchange.coinbase.com/products/${sym.replace("/", "-")}/ticker`, { cache: "no-store", signal: timeout(10000) });
       const p = parseFloat((await r.json()).price);
       if (p > 0) { live[sym] = p; liveOk = true; }
     }));
     paintLive(); chartTick();
   } catch (e) { liveOk = false; }
+  ticking = false;
+}
+// The bots' computer sends data every few minutes. If none has come for 20, it's probably asleep or off.
+const dataAge = () => (Date.now() - new Date(data.generated)) / 60000;
+const stale = () => dataAge() > 20;
+function ageText() {
+  const m = Math.round(dataAge());
+  return m < 90 ? `${m} minutes` : m < 2880 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`;
 }
 function statusLine() {
-  const age = (Date.now() - new Date(data.generated)) / 60000;
-  if (age > 20) return `Bot data is ${Math.round(age)} min old · the bot computer may be off`;
+  if (stale()) return `Bots paused, their computer may be off · last update ${ageText()} ago`;
   return (data.runner.running ? "Bots running" : "Bots not running") + (liveOk ? " · live prices" : "") + " · data " + et(data.generated);
 }
 function paintLive() {
@@ -557,11 +580,14 @@ function paintLive() {
   }
   for (const el of document.querySelectorAll("#panelIn [data-live], #focusCard [data-live]")) {
     const [kind, id] = el.dataset.live.split("|");
-    const b = id && kind !== "price" ? byId(id) : null;
+    const g = kind === "gvalue" || kind === "gchange" ? groupById(id) : null, b = id && kind !== "price" && !g ? byId(id) : null;
+    if (id && kind !== "price" && !g && !b) continue;      // it left the lab since this page was drawn
     let text = "", cls = null;
     if (kind === "price") text = money(priceOf(id));
     else if (kind === "total") text = money(totalOf());
     else if (kind === "totalchange") { const c = totalOf() / data.total.start - 1; text = pct(c); cls = tone(c); }
+    else if (kind === "gvalue") text = money(groupValue(g));
+    else if (kind === "gchange") { const c = groupChange(g); text = pct(c); cls = tone(c); }
     else if (kind === "value") text = money(valueOf(b));
     else if (kind === "change") { const c = changeOf(b); text = pct(c); cls = tone(c); }
     else if (kind === "pl") { const p = priceOf(b.symbol), c = p / b.entry - 1; text = `${pct(c)} (${signed(b.qty * (p - b.entry))})`; cls = tone(c); }
@@ -570,7 +596,7 @@ function paintLive() {
     if (cls) { el.classList.remove("up", "down", "flat"); el.classList.add(cls); }
   }
   $("liveText").textContent = statusLine(); $("menuStatus").textContent = statusLine();
-  $("status").classList.toggle("off", !data.runner.running);
+  $("status").classList.toggle("off", !data.runner.running || stale()); $("status").classList.toggle("stale", stale());
   if (!$("focusCard").hidden) paintFocusCard(false);
 }
 
@@ -1202,6 +1228,7 @@ function updateCamera(dt) {
   // keep what you're looking at in the open space: the whole ring, or the chosen galaxy above its card
   const band = openBand(true), want = W / 2 - (band.l + band.r) / 2, wantY = H / 2 - (band.t + band.b) / 2;
   viewShift += (want - viewShift) * Math.min(1, dt * 6); viewShiftY += (wantY - viewShiftY) * Math.min(1, dt * 6);
+  if (Math.abs(want - viewShift) + Math.abs(wantY - viewShiftY) > 0.5) needsRender = true;      // paused: keep drawing until it has settled
   if (Math.abs(viewShift) + Math.abs(viewShiftY) > 0.5) camera.setViewOffset(W, H, viewShift, viewShiftY, W, H); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
@@ -1287,10 +1314,10 @@ function loop(now) {
   if (sysCoreRoot) sysCoreRoot.rotation.y = -simTime * 0.06;
   if (!sysId) for (const c of clusters) if (c.disc) c.disc.rotation.y = c.disc.userData.spin0 - simTime * 0.04;
   if (sysId) moveSystem(paused || reduce ? 0 : dt);
+  needsRender = false;                   // the camera and the names ask for another frame below if they're still moving
   updateCamera(dt);
   renderer.render(scene, camera);
   placeLabels();
-  needsRender = false;
   frames++; if (now - fpsT > 1000) { $("fps").textContent = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; }
 }
 
@@ -1356,7 +1383,7 @@ function bindPointer() {
   });
   const up = e => {
     pts.delete(e.pointerId);
-    if (pts.size) return;
+    if (pts.size) { lastP = { ...[...pts.values()][0] }; return; }      // one finger lifted after a pinch: carry on from the other one, without a jump
     drag = false; el.classList.remove("grab");
     if (moved < 6 && downAt) {
       const p = pickAt(downAt.x, downAt.y);
@@ -1402,7 +1429,10 @@ function summaryText() {
   const real = groups.filter(g => !g.portfolio);
   const gr = [...groups].sort((a, b) => groupChange(b) - groupChange(a));
   const btc = data.prices["BTC/USD"] ? ` Bitcoin is at ${money0(priceOf("BTC/USD"))}${live["BTC/USD"] ? " right now" : ""}.` : "";
-  return `${lb.length} practice bots are trading pretend money across ${groups.length} galaxies. Together they're at ${money0(T)}, ${tc >= 0 ? "up" : "down"} ${Math.abs(tc * 100).toFixed(2)}% from ${money0(start)}. ${holding} ${holding === 1 ? "is" : "are"} holding right now; the rest are waiting in cash.` +
+  const intro = stale()
+    ? `The bots are paused: nothing has come from their computer for ${ageText()}, so holdings and trades are from the last update. ${lb.length} practice bots share pretend money across ${groups.length} galaxies.`
+    : `${lb.length} practice bots are trading pretend money across ${groups.length} galaxies.`;
+  return `${intro} Together they're at ${money0(T)}, ${tc >= 0 ? "up" : "down"} ${Math.abs(tc * 100).toFixed(2)}% from ${money0(start)}. ${holding} ${holding === 1 ? "is" : "are"} holding right now; the rest are waiting in cash.` +
     (gr.length > 1 ? ` The best galaxy so far is ${gr[0].name} (${pct(groupChange(gr[0]))}); the weakest is ${gr[gr.length - 1].name} (${pct(groupChange(gr[gr.length - 1]))}).` : "") + btc;
 }
 // The greeting lives at the top of the Home page.
@@ -1426,12 +1456,13 @@ function paintGreeting(retype) {
   // coming up
   const rows = [];
   const review = p.h < 9 ? dayAfter(p, 0) : dayAfter(p, 1);
-  rows.push([dayLabel(review.y, review.m, review.d), "9 AM daily review: every bot gets scored and the report is posted here."]);
+  const add = (d, text) => rows.push([Date.UTC(d.y, d.m - 1, d.d), dayLabel(d.y, d.m, d.d), text]);
+  add(review, "9 AM daily review: every bot gets scored and the report is posted here.");
   let k = p.h < 16 ? 0 : 1, d = dayAfter(p, k); while (d.dow === 0 || d.dow === 6) d = dayAfter(p, ++k);
-  rows.push([dayLabel(d.y, d.m, d.d), "Stock bots make their once-a-day check near the market close."]);
+  add(d, "Stock bots make their once-a-day check near the market close.");
   const [y0, m0, d0] = LAB_START.split("-").map(Number), d90 = dayAfter({ y: y0, m: m0, d: d0 }, 90);
-  if (etDate(new Date()) < `${d90.y}-${String(d90.m).padStart(2, "0")}-${String(d90.d).padStart(2, "0")}`) rows.push([dayLabel(d90.y, d90.m, d90.d), "Day 90: the first bots can start earning trust."]);
-  $("coming").innerHTML = `<h4>Coming up</h4>` + rows.map(([a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("");
+  if (etDate(new Date()) < `${d90.y}-${String(d90.m).padStart(2, "0")}-${String(d90.d).padStart(2, "0")}`) add(d90, "Day 90: the first bots can start earning trust.");
+  $("coming").innerHTML = `<h4>Coming up</h4>` + rows.sort((a, b) => a[0] - b[0]).map(([, a, b]) => `<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("");
 }
 function paintSince() {
   let lastVisit = null; try { lastVisit = +localStorage.getItem("bu-last") || null; localStorage.setItem("bu-last", Date.now()); } catch (e) { /* private mode */ }
@@ -1443,6 +1474,7 @@ const cardKind = () => byId(selected) ? "bot" : shadowById(selected) ? "shadow" 
 function paintFocusCard(full = false) {
   const card = $("focusCard"), X = `<button type="button" class="x cardx" data-cardclose aria-label="Close this card">×</button>`, kind = cardKind();
   card.classList.toggle("full", kind === "overview");
+  card.setAttribute("aria-live", kind === "overview" ? "off" : "polite");      // the overview is long and its numbers keep changing
   if (kind === "overview") {      // the galaxy's own overview: drawn once when it opens; its numbers then update in place
     if (!full) return;
     dropChart();
@@ -1451,11 +1483,16 @@ function paintFocusCard(full = false) {
     card.scrollTop = 0;
     return;
   }
+  // prices update in place; the card itself is only redrawn when something else about the bot changed
+  const key = kind === "bot" ? botKey(byId(selected)) + moodOf(changeOf(byId(selected))) : JSON.stringify(shadowById(selected));
+  if (!full && card.dataset.key === selected + key) return;
+  const focusAt = [...card.querySelectorAll("button")].indexOf(document.activeElement);
+  card.dataset.key = selected + key;
   const dot = c => `<i style="background:${c};box-shadow:0 0 8px ${c}"></i>`;
   if (kind === "bot") {
     const b = byId(selected), c = changeOf(b), gb = groupOf(b);
     card.innerHTML = `${X}<span class="kind">${dot(MOOD[moodOf(c)])}Bot · ${esc(b.symbol_name || b.symbol)}</span><b>${esc(titleOf(b))}</b>
-      <span class="nums">${esc(money(valueOf(b)))} · <span class="${tone(c)}">${esc(pct(c))}</span> · ${esc(statusText(b))}</span>
+      <span class="nums" aria-live="off"><span data-live="value|${esc(b.name)}">${esc(money(valueOf(b)))}</span> · <span data-live="change|${esc(b.name)}" class="${tone(c)}">${esc(pct(c))}</span> · ${esc(statusText(b))}</span>
       ${b.plan && b.plan.next ? `<p>${esc(b.plan.next)}</p>` : b.plain ? `<p>${esc(b.plain)}</p>` : ""}
       <div class="glinks"><button type="button" class="glink" data-nav="p-${esc(b.name)}">Bot page →</button>${gb ? `<button type="button" class="glink quiet" data-overview="${esc(gb.id)}">${esc(gb.name)} overview</button>` : ""}</div>`;
   } else if (kind === "shadow") {
@@ -1465,6 +1502,7 @@ function paintFocusCard(full = false) {
       <p>Follows live prices with fake books and pretend fees, but never places an order. It's one of the faint stars on the outside.</p>
       <div class="glinks"><button type="button" class="glink" data-nav="p-${esc(s.name)}">Bot page →</button>${gs ? `<button type="button" class="glink quiet" data-overview="${esc(gs.id)}">${esc(gs.name)} overview</button>` : `<button type="button" class="glink quiet" data-nav="league">Shadow league</button>`}</div>`;
   }
+  if (focusAt >= 0) { const el = card.querySelectorAll("button")[focusAt]; if (el) el.focus({ preventScroll: true }); }
 }
 function paintHud(render = false) {
   const inSys = !!sysId, kind = cardKind();
@@ -1537,7 +1575,7 @@ async function mountChart(b) {
     }
   } catch (e) { rows = null; }
   if (b.name !== selected || mode !== chartMode || chart || !$("chart")) return;
-  if (!rows || !rows.length) { box.innerHTML = `<p class="note" style="padding:12px">${b.asset === "crypto" ? "Live crypto charts need the website version of this page." : "No chart data yet."}</p>`; return; }
+  if (!rows || !rows.length) { box.innerHTML = `<p class="note" style="padding:12px">${b.asset === "crypto" ? "Couldn't load live prices from Coinbase just now. Try again in a minute." : "No chart data yet."}</p>`; return; }
   box.innerHTML = "";
   chart = LightweightCharts.createChart(box, {
     autoSize: true,
@@ -1601,7 +1639,7 @@ function chartTick() {
 }
 
 // ---------------------------------------------------------------- reading pages
-function chip(b) { return `<span class="chip ${b.status}"><i></i>${esc(statusText(b))}</span>`; }
+function chip(b) { return `<span class="chip ${esc(b.status)}"><i></i>${esc(statusText(b))}</span>`; }
 function spark(hist, base = 1000) {
   if (!hist || hist.length < 2) return `<p class="note">The value chart fills in as the bot keeps running.</p>`;
   const vals = hist.map(h => h[1]), times = hist.map(h => +new Date(h[0]));
@@ -1613,12 +1651,12 @@ function spark(hist, base = 1000) {
   const lastV = vals[vals.length - 1], col = lastV >= base ? "var(--up)" : "var(--down)";
   return `<svg class="spark" viewBox="0 0 300 108" role="img" aria-label="Bot value over time, now ${esc(money(lastV))}">
     <line x1="8" x2="292" y1="${Y(base).toFixed(1)}" y2="${Y(base).toFixed(1)}" stroke="rgba(255,255,255,.22)" stroke-dasharray="3 4"/>
-    <text x="292" y="${(Y(base) - 4).toFixed(1)}" text-anchor="end" fill="#626268" font-size="8" font-family="JetBrains Mono, monospace">start ${esc(money0(base))}</text>
+    <text x="292" y="${(Y(base) - 4).toFixed(1)}" text-anchor="end" fill="#82828a" font-size="8" font-family="JetBrains Mono, monospace">start ${esc(money0(base))}</text>
     <path d="${d}L${X(t1).toFixed(1)},90L8,90Z" fill="${col}" opacity=".10"/>
     <path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>
     <circle cx="${X(t1).toFixed(1)}" cy="${Y(lastV).toFixed(1)}" r="3" fill="${col}"/>
-    <text x="8" y="104" fill="#626268" font-size="8" font-family="JetBrains Mono, monospace">${esc(et(hist[0][0]))}</text>
-    <text x="292" y="104" text-anchor="end" fill="#626268" font-size="8" font-family="JetBrains Mono, monospace">${esc(et(hist[hist.length - 1][0]))}</text>
+    <text x="8" y="104" fill="#82828a" font-size="8" font-family="JetBrains Mono, monospace">${esc(et(hist[0][0]))}</text>
+    <text x="292" y="104" text-anchor="end" fill="#82828a" font-size="8" font-family="JetBrains Mono, monospace">${esc(et(hist[hist.length - 1][0]))}</text>
   </svg>`;
 }
 function tradesTable(rows, withBot) {
@@ -1653,7 +1691,7 @@ function labSection(l) {
       <div><dt>Whole period</dt><dd class="${tone(l.long_return)}">${pc0(l.long_return)}</dd></div>
       <div><dt>Buy &amp; Hold, same dates</dt><dd class="${tone(l.buy_hold)}">${pc0(l.buy_hold)}</dd></div>
       <div><dt>Years it beat Buy &amp; Hold</dt><dd>${esc(l.years_beat)}</dd></div>
-      <div><dt>Nearby settings that also won*</dt><dd>${Math.round(l.robustness * 100)}% of ${l.grid_size}</dd></div>
+      <div><dt>Nearby settings that also won*</dt><dd>${Math.round(l.robustness * 100)}% of ${esc(l.grid_size)}</dd></div>
       <div><dt>Worst drop (Buy &amp; Hold)</dt><dd>${pc0(l.worst_drop)} (${pc0(l.buy_hold_worst_drop)})</dd></div>
       <div><dt>Sharpe (return per bumpiness)</dt><dd>${l.sharpe == null ? "n/a" : l.sharpe.toFixed(2)}</dd></div>
       ${wf ? `<div><dt>Walk-forward: re-tuned / fixed</dt><dd>${pc0(wf.tuned)} / ${pc0(wf.fixed)}</dd></div>
@@ -1717,7 +1755,7 @@ function renderAll() {
   panelIn.innerHTML = `
     <div class="eyebrow"><span class="dot" style="background:var(--orange);box-shadow:0 0 10px var(--orange)"></span>Overview · all bots</div>
     <h2>How the bots are doing</h2>
-    <p class="lede">${data.bots.length} practice bots, each given a pretend ${esc(money(data.budget_each).replace(".00", ""))} on a fake-money account, spread across ${groups.length} galaxies, one for each thing they trade. On the map, each star cluster is a galaxy and each bright star is a bot.</p>
+    <p class="lede">${data.bots.length} practice bots with pretend money on a fake-money account. Each one got ${esc(money(data.budget_each).replace(".00", ""))}${groups.some(g => g.portfolio) ? ", except in the portfolio galaxies, where the bots split one pot between them" : ""}. They're spread across ${groups.length} galaxies, one for each thing they trade. On the map, each star cluster is a galaxy and each bright star is a bot.</p>
     ${eli5(data.overview && data.overview.why, data.overview && data.overview.kid)}
     ${shareBtn("Copy link to this page")}
     <div class="big"><b data-live="total">${esc(money(totalOf()))}</b><span data-live="totalchange" class="${tone(tc)}">${esc(pct(tc))}</span><span class="flat">from ${esc(money(T.start))}</span></div>
@@ -1732,7 +1770,7 @@ function renderAll() {
         const c = groupChange(g), w = Math.abs(c) / maxG * 50, col = c >= 0 ? "var(--up)" : "var(--down)";
         return `<button type="button" data-go="${esc(g.id)}"><span class="n">${i + 1}</span>
           <span class="who"><b>${esc(g.name)}</b><small>${g.bots.length} bot${g.bots.length > 1 ? "s" : ""}${g.portfolio ? "" : " · " + esc(money(priceOf(g.symbol)))}</small></span>
-          <span class="pct ${tone(c)}">${esc(pct(c))}</span>
+          <span class="pct ${tone(c)}" data-live="gchange|${esc(g.id)}">${esc(pct(c))}</span>
           <span class="bar"><i style="background:${col};${c >= 0 ? `left:50%;width:${w}%` : `right:50%;width:${w}%`}"></i></span></button>`;
       }).join("")}</div>
     </section>
@@ -1758,7 +1796,7 @@ function renderGroup(g, target = panelIn, inCard = false) {
     <h2>${esc(g.name)}</h2>
     <p class="lede">${g.portfolio ? `One portfolio split into ${g.bots.length} equal slices, one per coin: ${esc(g.bots.map(b => b.asset_name).join(", "))}.` : `${g.bots.length} bot${g.bots.length > 1 ? "s" : ""} trading ${esc(g.symbol_name || g.symbol)}.`} Each bright star in this cluster is one of them.</p>
     ${eli5(g.why, g.kid)}
-    <div class="big"><b>${esc(money(groupValue(g)))}</b><span class="${tone(c)}">${esc(pct(c))}</span><span class="flat">from ${esc(money(groupBudget(g)))}</span></div>
+    <div class="big"><b data-live="gvalue|${esc(g.id)}">${esc(money(groupValue(g)))}</b><span data-live="gchange|${esc(g.id)}" class="${tone(c)}">${esc(pct(c))}</span><span class="flat">from ${esc(money(groupBudget(g)))}</span></div>
     <dl class="facts">
       ${g.portfolio ? `<div><dt>Coins in it</dt><dd>${g.bots.length}</dd></div>` : `<div><dt>${esc(coin(g.symbol))} price${live[g.symbol] ? " (live)" : ""}</dt><dd data-live="price|${esc(g.symbol)}">${esc(money(priceOf(g.symbol)))}</dd></div>`}
       <div><dt>Holding right now</dt><dd>${holding} of ${g.bots.length}</dd></div>
@@ -1808,7 +1846,7 @@ function renderBot(b) {
       <div><dt>Looks at</dt><dd>${esc(barName(b.bar))}</dd></div>
       <div><dt>Order type</dt><dd>${b.orders === "limit" ? "Limit (cheaper)" : "Market"}</dd></div>
       <div><dt>5% stop-loss</dt><dd>${b.stop_loss ? "On" : "Off"}</dd></div>
-      <div><dt>Trades so far</dt><dd>${b.trade_count}</dd></div>
+      <div><dt>Trades so far</dt><dd>${esc(b.trade_count)}</dd></div>
     </dl>
     <section class="sec"><h3>Bot value over time</h3>${spark(b.history, budgetOf(b))}</section>
     ${bt ? `<section class="sec"><h3>Tested on the past 2 years</h3>
@@ -1824,7 +1862,7 @@ function renderBot(b) {
       const other = l.a === b.name ? l.b : l.a;
       return `<button type="button" data-go="${esc(other)}"><b>${esc(titleById(other))}</b><span>${esc(l.why)}</span></button>`;
     }).join("")}</div></section>` : ""}
-    <section class="sec"><h3>Trades (${b.trade_count})</h3>${tradesTable([...b.trades].reverse(), false)}</section>
+    <section class="sec"><h3>Trades (${esc(b.trade_count)})</h3>${b.trades.length && b.trade_count > b.trades.length ? `<p class="note">Showing the latest ${b.trades.length}.</p>` : ""}${tradesTable([...b.trades].reverse(), false)}</section>
     <p class="foot">Fake money on a practice account. ${b.asset === "crypto" ? "Live prices from Coinbase; the bot trades on Alpaca, so its prices can differ slightly. " : "Stock prices update every few minutes while the market is open. "}Bot data from ${esc(et(data.generated))}.</p>`;
   paintLive();
   mountChart(b);
@@ -1864,7 +1902,7 @@ function mdRender(md) {
       out.push(`<div class="tw"><table class="trades">${body.map((r, k) => `<tr>${cells(r).map(c => k === 0 ? `<th>${inline(c)}</th>` : `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</table></div>`);
       continue;
     }
-    if (/^#{1,6}\s/.test(l)) { out.push(`<h4>${inline(l.replace(/^#+\s*/, ""))}</h4>`); i++; continue; }
+    if (/^\s*#{1,6}\s/.test(l)) { out.push(`<h4>${inline(l.replace(/^\s*#+\s*/, ""))}</h4>`); i++; continue; }
     if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
       const ordered = /^\s*\d+\./.test(l), items = [];
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, ""));
@@ -1872,7 +1910,7 @@ function mdRender(md) {
       continue;
     }
     if (!l.trim()) { i++; continue; }
-    const para = [];
+    const para = [lines[i++]];      // always take this line, or a line like "#1 bot" would loop forever
     while (i < lines.length && lines[i].trim() && !/^\s*(\||#|[-*]\s|\d+\.\s)/.test(lines[i])) para.push(lines[i++]);
     out.push(`<p>${inline(para.join(" "))}</p>`);
   }
@@ -1906,39 +1944,43 @@ const isPage = id => id in PAGES || id.startsWith("p-");
 const toPage = id => id === "all" ? "overview" : id === "shadow-league" ? "league" : (byId(id) || groupById(id) || shadowById(id)) ? "p-" + id : id;
 function pageTitle(id) {
   if (PAGES[id]) return PAGES[id];
+  if (!data) return "Page";
   const sub = id.slice(2), b = byId(sub), g = groupById(sub), s = shadowById(sub);
   return b ? titleOf(b) : g ? g.name + " galaxy" : s ? s.title : "Page";
 }
 function openPage(id) {
   dropChart();
   const sub = id.startsWith("p-") ? id.slice(2) : null;
-  if (sub && !(byId(sub) || groupById(sub) || shadowById(sub))) id = "overview";
+  if (data && sub && !(byId(sub) || groupById(sub) || shadowById(sub))) id = "overview";
   const first = !pageOpen, prev = pageId;
   pageOpen = true; pageId = id;
   const pg = $("page"); pg.hidden = false; pg.classList.toggle("wide", id === "home"); document.body.classList.add("paging");
   $("pageTitle").textContent = pageTitle(id);
   document.title = pageTitle(id) + " · Bot Universe";
-  $("finder").hidden = id === "home";
-  $("dashIn").hidden = id !== "home"; panelIn.hidden = id === "home";
+  const dash = id === "home" && !!data;
+  $("finder").hidden = dash || !data;
+  $("dashIn").hidden = !dash; panelIn.hidden = dash;
   $("focusCard").hidden = true; $("focusCard").innerHTML = ""; tip.hidden = true;
   selected = sub || id; chartMode = "bot";
-  if (id === "home") renderDash(first || prev !== "home");
+  if (id === "mission") renderMission();
+  else if (id === "reports") renderReports();
+  else if (!data) panelIn.innerHTML = `<p class="note">${loadFailed ? "The bot data didn't load. Trying again every 30 seconds." : "Loading the bot data…"}</p>`;
+  else if (id === "home") renderDash(first || prev !== "home");
   else if (id === "overview") renderAll();
   else if (id === "league") renderLeague();
   else if (id === "browse") renderBrowse();
-  else if (id === "mission") renderMission();
-  else if (id === "reports") renderReports();
   else { const b = byId(sub), g = groupById(sub), s = shadowById(sub); if (b) renderBot(b); else if (g) renderGroup(g); else renderShadow(s); }
   pg.scrollTop = 0;
   syncPicker();
   paintMenu();
-  if (first) $("pageBack").focus({ preventScroll: true });
+  if (first || !pg.contains(document.activeElement)) $("pageBack").focus({ preventScroll: true });      // the link you used is gone
 }
 function closePage() {
   if (!pageOpen) return;
   dropChart(); pageOpen = false; pageId = null; panelIn.innerHTML = "";
   $("page").hidden = true; $("pageResults").hidden = true; document.body.classList.remove("paging");
   needsRender = true; last = performance.now();
+  $("menuBtn").focus({ preventScroll: true });
   paintMenu();
 }
 function renderBrowse() {
@@ -1947,7 +1989,7 @@ function renderBrowse() {
     <h2>Every galaxy and its bots</h2>
     <p class="lede">Search above, or tap any galaxy or bot below to open its page.</p>
     ${groups.map(g => `<section class="sec"><h3>${esc(g.name)} · ${g.bots.length} bot${g.bots.length > 1 ? "s" : ""}</h3>
-      <div class="links"><button type="button" data-go="${esc(g.id)}"><b>${esc(g.name)} galaxy page</b><span>${esc(g.portfolio ? "One portfolio split across coins" : g.symbol_name || g.symbol)} · <span class="${tone(groupChange(g))}">${esc(pct(groupChange(g)))}</span></span></button></div>
+      <div class="links"><button type="button" data-go="${esc(g.id)}"><b>${esc(g.name)} galaxy page</b><span>${esc(g.portfolio ? "One portfolio split across coins" : g.symbol_name || g.symbol)} · <span data-live="gchange|${esc(g.id)}" class="${tone(groupChange(g))}">${esc(pct(groupChange(g)))}</span></span></button></div>
       ${botRows([...g.bots].sort((a, b) => (+a.version || 0) - (+b.version || 0)))}</section>`).join("")}
     ${(data.shadow || []).length ? `<section class="sec"><h3>Shadow bots</h3><div class="links"><button type="button" data-go="shadow-league"><b>Shadow league</b><span>${(data.shadow || []).length} no-order bots and how their rules are doing</span></button></div></section>` : ""}`;
   paintLive();
@@ -1996,8 +2038,10 @@ function bindSearch(input, box, after) {
   };
   input.addEventListener("input", () => { hot = 0; draw(); });
   input.addEventListener("keydown", e => {
-    if (e.key === "ArrowDown") { hot = Math.min(list.length - 1, hot + 1); draw(); e.preventDefault(); }
-    else if (e.key === "ArrowUp") { hot = Math.max(0, hot - 1); draw(); e.preventDefault(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      hot = e.key === "ArrowDown" ? Math.max(0, Math.min(list.length - 1, hot + 1)) : Math.max(0, hot - 1); draw(); e.preventDefault();
+      const on = box.querySelector(".hot"); if (on) on.scrollIntoView({ block: "nearest" });
+    }
     else if (e.key === "Enter" && list[hot]) { e.preventDefault(); pick(list[hot].id); }
     else if (e.key === "Escape") { input.value = ""; box.hidden = true; }
   });
@@ -2033,14 +2077,14 @@ function bigBars(series) {
   const mid = (top + bot) / 2, sc = (bot - top) / 2 / maxA, n = series.length, w = (Wd - 40) / n;
   const fmt = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(2) + "%";
   return `<svg class="bigbars" viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="Whole lab profit or loss by hour, now ${esc(fmt(series[n - 1].c))}">
-    <text x="0" y="${top + 4}" fill="#626268" font-size="8" font-family="JetBrains Mono, monospace">${fmt(maxA)}</text>
-    <text x="0" y="${mid + 3}" fill="#626268" font-size="8" font-family="JetBrains Mono, monospace">0</text>
-    <text x="0" y="${bot + 3}" fill="#626268" font-size="8" font-family="JetBrains Mono, monospace">${fmt(-maxA)}</text>
+    <text x="0" y="${top + 4}" fill="#82828a" font-size="8" font-family="JetBrains Mono, monospace">${fmt(maxA)}</text>
+    <text x="0" y="${mid + 3}" fill="#82828a" font-size="8" font-family="JetBrains Mono, monospace">0</text>
+    <text x="0" y="${bot + 3}" fill="#82828a" font-size="8" font-family="JetBrains Mono, monospace">${fmt(-maxA)}</text>
     <line x1="38" x2="${Wd}" y1="${mid}" y2="${mid}" stroke="rgba(255,255,255,.12)"/>
     ${series.map((x, i) => { const h = Math.max(0.8, Math.abs(x.c) * sc), y = x.c >= 0 ? mid - h : mid;
       return `<rect x="${(40 + i * w + w * 0.15).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0.8, w * 0.7).toFixed(2)}" height="${h.toFixed(2)}" rx="1" fill="${x.c >= 0 ? "#a66bff" : "#ff6b9a"}" opacity="${(0.45 + 0.55 * (i + 1) / n).toFixed(2)}"><title>${esc(et(new Date(x.t).toISOString()))}: ${esc(fmt(x.c))}</title></rect>`; }).join("")}
-    <text x="40" y="${Hd - 2}" fill="#626268" font-size="8" font-family="JetBrains Mono, monospace">${esc(et(new Date(series[0].t).toISOString()))}</text>
-    <text x="${Wd}" y="${Hd - 2}" text-anchor="end" fill="#626268" font-size="8" font-family="JetBrains Mono, monospace">now</text>
+    <text x="40" y="${Hd - 2}" fill="#82828a" font-size="8" font-family="JetBrains Mono, monospace">${esc(et(new Date(series[0].t).toISOString()))}</text>
+    <text x="${Wd}" y="${Hd - 2}" text-anchor="end" fill="#82828a" font-size="8" font-family="JetBrains Mono, monospace">now</text>
   </svg>`;
 }
 function kpi(c, n, label, sub, badge, bars) {
@@ -2051,6 +2095,7 @@ function renderDash(retype = false) {
   const today = etDate(new Date());
   const newToday = lb.filter(b => b.added === today).length;
   const trades = data.bots.flatMap(b => b.trades.map(t => ({ ...t, bot: b.name }))).sort((a, b) => b.time.localeCompare(a.time));
+  const tradesAll = data.bots.reduce((s, b) => s + (+b.trade_count || 0), 0);      // each bot only sends its latest 25 trades, so count from its total
   const tToday = trades.filter(t => etDate(new Date(t.time)) === today).length;
   const holding = lb.filter(b => b.status === "holding").length;
   const series = labSeries(48);
@@ -2059,7 +2104,7 @@ function renderDash(retype = false) {
   const best = [...lb].sort((a, b) => changeOf(b) - changeOf(a)).slice(0, 7), maxB = Math.max(0.0005, ...best.map(b => Math.abs(changeOf(b))));
   const p = etParts();
   $("dashIn").innerHTML = `
-    <section class="greet" aria-live="polite">
+    <section class="greet">
       <h1 id="hello">Hello.</h1>
       <p class="since" id="since"></p>
       <p class="typed"><span id="typed"></span><i class="caret" aria-hidden="true"></i></p>
@@ -2068,9 +2113,9 @@ function renderDash(retype = false) {
     <div class="dash-head"><h2>Dashboard</h2><span class="datechip">${esc(dayLabel(p.y, p.m, p.d))}, ${p.y}</span></div>
     <div class="search"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="dashSearch" type="search" placeholder="Search every bot, galaxy and page…" autocomplete="off" aria-label="Search"><div class="results" id="dashResults" hidden></div></div>
     <div class="kpis">
-      ${kpi("orange", lb.length, "Bots trading", `in ${groups.length} galaxies, plus ${(data.shadow || []).length} shadow bots`, newToday ? `+${newToday} new` : `${groups.length} galaxies`, gs.map(g => g.bots.length).reverse())}
+      ${kpi("orange", lb.length, stale() ? "Bots (paused)" : "Bots trading", `in ${groups.length} galaxies, plus ${(data.shadow || []).length} shadow bots`, newToday ? `+${newToday} new` : `${groups.length} galaxies`, gs.map(g => g.bots.length).reverse())}
       ${kpi("green", money0(T), "Lab value (pretend)", `started with ${money0(start)}`, pct(tc), series.slice(-24).map(x => x.v))}
-      ${kpi("blue", trades.length, "Trades", "paper orders that filled", `${tToday} today`, perDay)}
+      ${kpi("blue", tradesAll, "Trades", "paper orders that filled", `${tToday} today`, perDay)}
       ${kpi("purple", holding, "Holding now", "the rest wait in cash", `${Math.round(holding / Math.max(1, lb.length) * 100)}%`, groups.map(g => g.bots.filter(b => b.status === "holding").length))}
     </div>
     <div class="row3">
@@ -2089,17 +2134,18 @@ function renderDash(retype = false) {
     </div>
     <p class="dashfoot">${esc(statusLine())} · Fake money on a practice account. Not financial advice.</p>`;
   bindSearch($("dashSearch"), $("dashResults"), id => nav(toPage(id)));
-  const fillReports = r => { const el = $("dashReports"); if (!el) return;
+  const fillReports = (r, none) => { const el = $("dashReports"); if (!el) return;
     el.innerHTML = r && r.length ? r.slice(0, 3).map((x, k) => `<button type="button" class="act" data-go="reports"><b>Daily report · ${esc(prettyDate(x.date))}</b><span>${esc((x.text.replace(/^#.*\n+/, "").split("\n").find(l => l.trim()) || "").replace(/\*\*/g, "").slice(0, 110))}…</span></button>`).join("")
-      : `<button type="button" class="act" data-go="reports"><b>Daily reports</b><span>The first report arrives at about 9 AM Eastern</span></button>`; };
-  fillReports(reportsCache); loadReports().then(fillReports);
+      : `<button type="button" class="act" data-go="reports"><b>Daily reports</b><span>${none}</span></button>`; };
+  fillReports(reportsCache, "Loading…");
+  loadReports().then(r => fillReports(r || reportsCache, r ? "The first report arrives at about 9 AM Eastern" : "Couldn't load the reports just now"));
   paintGreeting(retype);
 }
 
 // ---------------------------------------------------------------- navigation
 // One address per view. The map: "#all" (whole ring), "#<galaxy>" or "#<bot>" (fly there, card below).
 // Full pages: "#home", "#overview", "#reports", "#mission", "#league", "#browse" and "#p-<galaxy or bot>".
-const hashId = () => { const h = decodeURIComponent(location.hash.slice(1)); return !h || h === "map" ? "all" : h; };
+const hashId = () => { let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch (e) { h = ""; /* a mangled link: show the map */ } return !h || h === "map" ? "all" : h; };
 function nav(id) {
   if (id === "map") id = lastMap || "all";
   const want = "#" + id;
@@ -2108,8 +2154,8 @@ function nav(id) {
 }
 addEventListener("hashchange", () => route(hashId()));
 function route(id) {
-  if (!data) return;
   toggleMenu(false);
+  if (!data) { if (id === "shadow-league") id = "league"; if (isPage(id)) openPage(id); else { closePage(); document.title = "Bot Universe"; } return; }
   if (id === "shadow-league") id = "league";          // the shadow league has no galaxy view; it has its own page
   if (isPage(id)) { openPage(id); return; }
   closePage();
@@ -2166,7 +2212,7 @@ document.querySelector(".zoombar").addEventListener("click", e => {
   else if (k === "pause") {
     paused = !paused; needsRender = true;
     z.innerHTML = paused ? `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 2.8v10.4L13 8z"/></svg>` : `<svg viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="2.6" height="10" rx="0.6"/><rect x="9.4" y="3" width="2.6" height="10" rx="0.6"/></svg>`;
-    z.setAttribute("aria-label", paused ? "Play the motion" : "Pause the motion");
+    z.setAttribute("aria-label", paused ? "Play the motion" : "Pause the motion"); z.title = paused ? "Play motion" : "Pause motion (saves power)";
     try { localStorage.setItem("bu-paused", paused ? "1" : ""); } catch (err) { /* ignore */ }
   }
 });
@@ -2183,9 +2229,19 @@ bindSearch($("pageSearch"), $("pageResults"), id => nav(toPage(id)));
 
 // ---------------------------------------------------------------- boot
 const botKey = b => JSON.stringify([b.status, b.qty, b.trade_count, b.latest, b.plan && b.plan.next]);
+// redraw the open page without losing your place: scroll, keyboard focus, and anything typed in Home's search box
+function redraw(draw) {
+  const pg = $("page"), y = pg.scrollTop, list = () => [...pg.querySelectorAll("button, input, select, summary")];
+  const at = list().indexOf(document.activeElement), typed = pageId === "home" ? $("dashSearch").value : "";
+  draw();
+  if (typed) { $("dashSearch").value = typed; $("dashSearch").dispatchEvent(new Event("input")); }
+  const el = at >= 0 ? list()[at] : null; if (el && el !== document.activeElement) el.focus({ preventScroll: true });
+  pg.scrollTop = y;
+}
 async function refresh() {
+  if (document.hidden) return;
   let d; try { d = await loadData(); } catch (e) { paintLive(); return; }
-  if (d.generated === data.generated) { paintLive(); return; }
+  if (!(new Date(d.generated) > new Date(data.generated))) { paintLive(); return; }      // same data, or an older copy
   const before = selected && byId(selected) ? botKey(byId(selected)) : null;
   const shape = x => JSON.stringify([x.bots.filter(b => !b.retired).map(b => b.name), (x.shadow || []).map(s => s.name)]);
   const reshaped = shape(d) !== shape(data);
@@ -2193,10 +2249,9 @@ async function refresh() {
   if (reshaped) { if (gl) buildClusters(); fillPicker(); if (gl && sysId) { if (groupById(sysId)) { enterSystem(groupById(sysId), true); highlight(selected); } else nav("all"); } }
   else for (const p of pickables) p.obj = p.kind === "bot" ? (byId(p.id) || p.obj) : (shadowById(p.id) || p.obj);
   if (pageOpen) {
-    const pg = $("page"), y = pg.scrollTop;
-    if (pageId === "home") { renderDash(false); pg.scrollTop = y; }
-    else if (pageId === "overview") { renderAll(); pg.scrollTop = y; }
-    else if (pageId.startsWith("p-") && byId(selected) && botKey(byId(selected)) !== before) { renderBot(byId(selected)); pg.scrollTop = y; }
+    if (pageId === "home") redraw(() => renderDash(false));
+    else if (pageId === "overview") redraw(renderAll);
+    else if (pageId.startsWith("p-") && byId(selected) && botKey(byId(selected)) !== before) redraw(() => renderBot(byId(selected)));
   }
   paintLive();
 }
@@ -2205,7 +2260,9 @@ function boot() {
   if (gl) buildClusters();
   fillPicker();
   paintSince();
-  route(hashId());
+  // a page that doesn't need the bot data may already be open and being read: leave it alone
+  if (pageOpen && (pageId === "mission" || pageId === "reports")) { $("finder").hidden = false; syncPicker(); }
+  else { pageId = null; route(hashId()); }
   paintLive();
 }
 
@@ -2226,10 +2283,22 @@ document.addEventListener("gesturestart", e => e.preventDefault());
 document.addEventListener("touchmove", e => { if (e.touches.length > 1 && !e.target.closest("#scene")) e.preventDefault(); }, { passive: false });
 document.addEventListener("wheel", e => { if (e.ctrlKey && !e.target.closest("#scene")) e.preventDefault(); }, { passive: false });
 addEventListener("resize", resize);
-document.addEventListener("visibilitychange", () => { last = performance.now(); });
+document.addEventListener("visibilitychange", () => { last = performance.now(); if (!document.hidden && data) { tick(); refresh(); } });      // back again: catch up right away
 requestAnimationFrame(() => { const f = $("fadein"); if (f) f.classList.add("gone"); });
 setTimeout(() => { const f = $("fadein"); if (f) f.remove(); }, 2000);
-loadData()
-  .then(d => { data = d; boot(); tick(); setInterval(tick, 5000); setInterval(refresh, 60000); setInterval(() => paintGreeting(false), 60000); })
-  .catch(() => { $("liveText").textContent = "No data"; $("brand").querySelector("span").textContent = "Couldn't load the bot data. Try refreshing the page."; panelIn.innerHTML = `<p class="err">Couldn't load the bot data.</p>`; });
+let loadFailed = false;
+const showLoad = failed => { loadFailed = failed; $("brandNote").hidden = failed; $("noData").textContent = failed ? "No bot data yet. Trying again soon." : ""; };
+async function start() {
+  try { data = await loadData(); boot(); }
+  catch (e) {
+    console.warn("Couldn't load the bot data", e);
+    data = null; showLoad(true); $("liveText").textContent = "No data";
+    if (!(pageOpen && (pageId === "mission" || pageId === "reports"))) route(hashId());      // the open page says so too
+    setTimeout(start, 30000); return;
+  }
+  showLoad(false);
+  tick(); setInterval(tick, 5000); setInterval(refresh, 60000); setInterval(() => paintGreeting(false), 60000);
+}
+if (isPage(hashId())) route(hashId());      // a link to a page opens it right away, even while the data is loading
+start();
 </script>
